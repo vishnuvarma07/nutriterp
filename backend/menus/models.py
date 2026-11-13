@@ -1,3 +1,14 @@
 from django.db import models
 
 # Create your models here.
+class MenuEntry(models.Model):
+    dining_hall = models.CharField(max_length=127)
+    date = models.DateField()
+    meal = models.CharField(max_length=20)
+    name = models.CharField(max_length=255)
+    label_url = models.URLField()
+
+    calories = models.FloatField(null=True, blank=True)
+    protein = models.FloatField(null=True, blank=True)
+    carbs = models.FloatField(null=True, blank=True)
+    fat = models.FloatField(null=True, blank=True)
