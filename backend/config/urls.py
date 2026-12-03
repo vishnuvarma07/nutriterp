@@ -17,6 +17,9 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import path
 
+from menus.views import menu_list
+
 urlpatterns = [
     path('admin/', admin.site.urls),
+    path('menu/', menu_list, name='menu_list'),
 ]

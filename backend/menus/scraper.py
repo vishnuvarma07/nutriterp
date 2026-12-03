@@ -18,9 +18,6 @@ def scrape_menu(menu_url):
     menu = fetch_page(menu_url)
     food_link = menu.select('a[href*="label.aspx"]')
 
-    if not food_link:
-        raise SystemExit("No food link found on the menu page.")
-
     foods = []
     for link in food_link:
         label_url = urljoin(menu_url, link['href'])
