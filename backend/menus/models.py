@@ -8,6 +8,7 @@ class MenuEntry(models.Model):
     name = models.CharField(max_length=255)
     label_url = models.URLField()
 
+    serving_size = models.CharField(max_length=100, blank=True)
     calories = models.FloatField(null=True, blank=True)
     protein = models.FloatField(null=True, blank=True)
     carbs = models.FloatField(null=True, blank=True)

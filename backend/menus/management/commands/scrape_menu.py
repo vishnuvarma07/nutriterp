@@ -40,6 +40,7 @@ class Command(BaseCommand):
                 meal = meal,
                 date = menu_date,
                 name = food["name"],
+                serving_size = food["serving_size"],
                 label_url = food["label_url"],
                 **food["nutrition"]
             )

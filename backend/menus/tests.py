@@ -12,6 +12,31 @@ from menus.models import MenuEntry
 from menus.scraper import scrape_menu
 
 
+class MenuListViewTests(TestCase):
+    def setUp(self):
+        self.today = datetime.now(ZoneInfo("America/New_York")).date()
+        for hall, meal, name in [
+            ("South", "lunch", "Rice"),
+            ("North", "lunch", "Beans"),
+            ("South", "dinner", "Soup"),
+        ]:
+            MenuEntry.objects.create(
+                dining_hall=hall, meal=meal, date=self.today,
+                name=name, label_url="https://example.com/label",
+            )
+
+    def test_filters_by_dining_hall(self):
+        response = self.client.get("/menu/", {"hall": "South"})
+        self.assertEqual(response.status_code, 200)
+        names = sorted(f["name"] for f in response.json()["foods"])
+        self.assertEqual(names, ["Rice", "Soup"])
+
+    def test_filters_by_hall_and_meal(self):
+        response = self.client.get("/menu/", {"hall": "South", "meal": "lunch"})
+        names = [f["name"] for f in response.json()["foods"]]
+        self.assertEqual(names, ["Rice"])
+
+
 class ScrapeMenuTests(TestCase):
     def setUp(self):
         today = datetime.now(ZoneInfo("America/New_York")).date()
@@ -21,7 +46,8 @@ class ScrapeMenuTests(TestCase):
     def test_command_saves_scraper_output_and_replaces_previous_entries(self, fetch_page):
         menu = BeautifulSoup('<a href="label.aspx?id=1">Rice</a>', "html.parser")
         label = BeautifulSoup(
-            "Calories per serving 200 Protein 4 g Total Carbohydrate 45 g Total Fat 1 g",
+            "Serving Size 1 cup (approx 150g) Calories per serving 200 "
+            "Protein 4 g Total Carbohydrate 45 g Total Fat 1 g",
             "html.parser",
         )
         fetch_page.side_effect = [menu, label, menu, label]
@@ -33,6 +59,7 @@ class ScrapeMenuTests(TestCase):
         self.assertEqual(entry.name, "Rice")
         self.assertEqual(entry.meal, "lunch")
         self.assertEqual(entry.label_url, "https://example.com/label.aspx?id=1")
+        self.assertEqual(entry.serving_size, "1 cup (approx 150g)")
         self.assertEqual(
             (entry.calories, entry.protein, entry.carbs, entry.fat), (200, 4, 45, 1)
         )

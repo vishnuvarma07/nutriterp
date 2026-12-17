@@ -14,6 +14,10 @@ def read_number(text, pattern):
     match = re.search(pattern, text, re.IGNORECASE)
     return float(match.group(1)) if match else None
 
+def read_text(text, pattern):
+    match = re.search(pattern, text, re.IGNORECASE)
+    return match.group(1).strip() if match else ""
+
 def scrape_menu(menu_url):
     menu = fetch_page(menu_url)
     food_link = menu.select('a[href*="label.aspx"]')
@@ -27,6 +31,10 @@ def scrape_menu(menu_url):
         foods.append({
             "name": link.get_text(" ", strip=True),
             "label_url": label_url,
+            "serving_size": read_text(
+                text,
+                r"Serving Size\s*(.+?)\s*(?=Calories|Amount Per Serving|Servings Per|$)",
+            ),
             "nutrition": {
                 "calories": read_number(text, r"Calories per serving\s*(\d+(?:\.\d+)?)"),
                 "protein": read_number(text, r"\bProtein\s*(\d+(?:\.\d+)?)\s*g"),

@@ -19,14 +19,14 @@ def menu_list(request):
     meal = request.GET.get("meal", "").strip()
 
     if hall:
-        entries = entries.filter(hall=hall)
+        entries = entries.filter(dining_hall=hall)
     if meal:
         entries = entries.filter(meal=meal)
 
     foods = list(
         entries.order_by("name").values(
             "id", "dining_hall", "meal", "name", "label_url",
-            "calories", "protein", "carbs", "fat"
+            "serving_size", "calories", "protein", "carbs", "fat"
         )
     )
     return JsonResponse({"date": today.isoformat(), "foods": foods})
