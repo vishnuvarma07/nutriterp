@@ -2,8 +2,8 @@ name: Scrape menus
 
 on:
   schedule:
-    # 11:00 UTC is 6:00 AM Eastern during standard time and 7:00 AM during daylight time.
-    - cron: "0 11 * * *"
+    # 6:00 UTC is 1:00 AM Eastern during standard time and 2:00 AM during daylight time.
+    - cron: "0 6 * * *"
   workflow_dispatch:
 
 jobs:
