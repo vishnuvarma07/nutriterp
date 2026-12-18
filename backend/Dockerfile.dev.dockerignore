@@ -1,0 +1,9 @@
+*
+!requirements.txt
+!manage.py
+!config/
+!menus/
+**/__pycache__
+**/*.pyc
+**/.env*
+**/*.sqlite3*

@@ -1,0 +1,10 @@
+*
+!package.json
+!package-lock.json
+!index.html
+!vite.config.js
+!.oxlintrc.json
+!src/
+!public/
+**/.env*
+**/node_modules
