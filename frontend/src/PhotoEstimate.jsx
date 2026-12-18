@@ -42,16 +42,13 @@ function totalsFor(items, portions) {
   return totals
 }
 
-function PhotoEstimate({ meal, halls }) {
-  const [hall, setHall] = useState(halls[0] ?? '')
+function PhotoEstimate({ meal, hall, hasMenu }) {
   const [file, setFile] = useState(null)
   const [preview, setPreview] = useState(null)
   const [status, setStatus] = useState('idle')
   const [error, setError] = useState(null)
   const [result, setResult] = useState(null)
   const [portions, setPortions] = useState({})
-
-  const selectedHall = halls.includes(hall) ? hall : halls[0]
 
   // Release the previous preview image when it's replaced or the form unmounts
   useEffect(() => {
@@ -70,14 +67,14 @@ function PhotoEstimate({ meal, halls }) {
 
   async function estimate(event) {
     event.preventDefault()
-    if (!file || !selectedHall) return
+    if (!file) return
     setStatus('loading')
     setError(null)
     setResult(null)
     try {
       const form = new FormData()
       form.append('photo', await shrinkImage(file))
-      form.append('hall', selectedHall)
+      form.append('hall', hall)
       form.append('meal', meal)
       const res = await fetch('/api/estimate/', { method: 'POST', body: form })
       const body = await res.json().catch(() => ({}))
@@ -95,11 +92,13 @@ function PhotoEstimate({ meal, halls }) {
     }
   }
 
-  if (halls.length === 0) {
+  if (!hasMenu) {
     return (
       <section className="estimate">
-        <h2>Estimate a meal from a photo</h2>
-        <p className="status">There is no {meal} menu today to compare against.</p>
+        <h2>Estimate your meal from a photo</h2>
+        <p className="status">
+          There is no {meal} menu at {hall} today to compare against.
+        </p>
       </section>
     )
   }
@@ -108,24 +107,11 @@ function PhotoEstimate({ meal, halls }) {
 
   return (
     <section className="estimate">
-      <h2>Estimate a meal from a photo</h2>
+      <h2>Estimate your meal from a photo</h2>
+      <p className="status">
+        Matched against today&apos;s {meal} menu at {hall}.
+      </p>
       <form onSubmit={estimate}>
-        <label>
-          Dining hall
-          <select
-            value={selectedHall}
-            onChange={(event) => {
-              setHall(event.target.value)
-              setResult(null)
-            }}
-          >
-            {halls.map((name) => (
-              <option key={name} value={name}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </label>
         <label>
           Photo of your {meal}
           <input
@@ -147,7 +133,7 @@ function PhotoEstimate({ meal, halls }) {
 
       {result && result.items.length === 0 && (
         <p className="status">
-          No items from today&apos;s {selectedHall} {meal} menu were recognized.
+          No items from today&apos;s {hall} {meal} menu were recognized.
         </p>
       )}
 

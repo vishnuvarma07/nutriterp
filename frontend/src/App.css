@@ -11,13 +11,30 @@
   margin-bottom: 32px;
 }
 
-.meal-tabs {
-  display: flex;
-  gap: 8px;
-  margin: 16px 0 24px;
+.app header h1 {
+  margin-bottom: 4px;
 }
 
-.meal-tabs button {
+.picker {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 12px 0;
+}
+
+.picker-label {
+  min-width: 7em;
+  font-size: 15px;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tabs button {
   font: inherit;
   padding: 6px 14px;
   border: 1px solid var(--border);
@@ -28,14 +45,38 @@
   cursor: pointer;
 }
 
-.meal-tabs button.active {
+.tabs button.active {
   border-color: var(--accent-border);
   background: var(--accent-bg);
   color: var(--text-h);
 }
 
+.badge {
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 12px;
+  background: var(--accent-bg);
+  color: var(--accent);
+  text-transform: none;
+}
+
+.station h3 {
+  margin: 24px 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.meal-name {
+  text-transform: capitalize;
+  color: var(--text);
+}
+
 .estimate {
-  margin-bottom: 40px;
+  margin: 24px 0 32px;
   padding: 20px;
   border: 1px solid var(--border);
   border-radius: 8px;
