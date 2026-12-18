@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import PhotoEstimate from './PhotoEstimate'
+import MealBuilder from './MealBuilder'
 import './App.css'
 
 // Must match the hall names in backend/menus/management/commands/scrape_all.py
@@ -137,12 +137,7 @@ function App() {
         badge={(option) => (option === currentMeal ? 'now' : null)}
       />
 
-      <PhotoEstimate
-        key={`${hall}-${meal}`}
-        hall={hall}
-        meal={meal}
-        hasMenu={foods.length > 0}
-      />
+      <MealBuilder key={`${hall}-${meal}`} hall={hall} meal={meal} foods={foods} />
 
       <section className="hall">
         <h2>

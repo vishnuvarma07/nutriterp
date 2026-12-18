@@ -9,7 +9,13 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
 
-from .estimate import EstimateError, build_estimate, identify_items, todays_menu
+from .estimate import (
+    MAX_ITEMS,
+    EstimateError,
+    build_estimate,
+    estimate_portions,
+    picked_items,
+)
 from .models import MenuEntry
 
 ALLOWED_IMAGE_TYPES = {
@@ -59,15 +65,27 @@ def estimate_meal(request):
     if photo.size > MAX_PHOTO_BYTES:
         return JsonResponse({"error": "photo must be 15 MB or smaller"}, status=400)
 
-    menu = todays_menu(hall, meal)
-    if not menu:
+    try:
+        item_ids = [int(value) for value in request.POST.getlist("item_ids")]
+    except ValueError:
+        return JsonResponse({"error": "item_ids must be numbers"}, status=400)
+    if not item_ids:
+        return JsonResponse({"error": "pick at least one item"}, status=400)
+    if len(item_ids) > MAX_ITEMS:
         return JsonResponse(
-            {"error": f"no {meal} menu for {hall} today"}, status=404
+            {"error": f"pick at most {MAX_ITEMS} items"}, status=400
+        )
+
+    items = picked_items(hall, meal, item_ids)
+    if not items:
+        return JsonResponse(
+            {"error": f"none of those items are on today's {meal} menu at {hall}"},
+            status=404,
         )
 
     try:
-        picks = identify_items(photo.read(), photo.content_type, menu)
+        portions = estimate_portions(photo.read(), photo.content_type, items)
     except EstimateError as error:
         return JsonResponse({"error": str(error)}, status=502)
 
-    return JsonResponse(build_estimate(picks, menu))
+    return JsonResponse(build_estimate(portions, items))
