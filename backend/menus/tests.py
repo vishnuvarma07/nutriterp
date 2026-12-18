@@ -13,7 +13,7 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import TestCase
 
-from menus.estimate import EstimateError, identify_items
+from menus.estimate import EstimateError, identify_items, todays_menu
 from menus.models import MenuEntry
 from menus.scraper import scrape_menu
 
@@ -242,3 +242,66 @@ class PruneMenusTests(TestCase):
         call_command("prune_menus", stdout=StringIO())
 
         self.assertEqual(list(MenuEntry.objects.values_list("date", flat=True)), [today])
+
+
+STATION_MENU_HTML = """
+<table>
+  <tr><th>Station / Item Name</th><th>Qty</th><th>Portion</th></tr>
+  <tr><td>Grill</td><td></td><td></td></tr>
+  <tr><td><a href="label.aspx?id=1">Burger</a></td><td></td><td>1 each</td></tr>
+  <tr><td>Sides</td><td></td><td></td></tr>
+  <tr><td><a href="label.aspx?id=2">Fries</a></td><td></td><td>4 oz</td></tr>
+  <tr><td>Late  Night&nbsp;Grill</td><td></td><td></td></tr>
+  <tr><td><a href="label.aspx?id=1">Burger</a></td><td></td><td>1 each</td></tr>
+</table>
+"""
+
+
+class StationTests(TestCase):
+    @patch("menus.scraper.fetch_page")
+    def test_scraper_records_station_and_fetches_each_label_once(self, fetch_page):
+        def fake_fetch(url):
+            if "label.aspx" in url:
+                return BeautifulSoup("Calories per serving 100", "html.parser")
+            return BeautifulSoup(STATION_MENU_HTML, "html.parser")
+
+        fetch_page.side_effect = fake_fetch
+
+        foods = scrape_menu("https://example.com/menu")
+
+        self.assertEqual(
+            [(f["station"], f["name"]) for f in foods],
+            [("Grill", "Burger"), ("Sides", "Fries"), ("Late Night Grill", "Burger")],
+        )
+        # One menu page plus two distinct labels; the repeated burger is cached
+        self.assertEqual(fetch_page.call_count, 3)
+
+    def test_menu_api_returns_station_in_page_order(self):
+        today = datetime.now(ZoneInfo("America/New_York")).date()
+        for station, name in [("Grill", "Zucchini"), ("Grill", "Apple"), ("Sides", "Fries")]:
+            MenuEntry.objects.create(
+                dining_hall="South", meal="lunch", date=today, station=station,
+                name=name, label_url=f"https://example.com/{name}",
+            )
+
+        foods = self.client.get("/menu/", {"hall": "South"}).json()["foods"]
+
+        self.assertEqual(
+            [(f["station"], f["name"]) for f in foods],
+            [("Grill", "Zucchini"), ("Grill", "Apple"), ("Sides", "Fries")],
+        )
+
+    def test_estimate_menu_lists_each_label_once(self):
+        today = datetime.now(ZoneInfo("America/New_York")).date()
+        for station, label in [("Grill", "a"), ("Late Night", "a"), ("Deli", "b")]:
+            MenuEntry.objects.create(
+                dining_hall="South", meal="lunch", date=today, station=station,
+                name="Burger", label_url=f"https://example.com/{label}",
+            )
+
+        menu = todays_menu("South", "lunch")
+
+        self.assertEqual(
+            sorted(e.label_url for e in menu),
+            ["https://example.com/a", "https://example.com/b"],
+        )

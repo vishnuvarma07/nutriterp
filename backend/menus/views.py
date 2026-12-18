@@ -30,9 +30,11 @@ def menu_list(request):
     if meal:
         entries = entries.filter(meal=meal)
 
+    # Each scrape inserts a hall's meal in page order, so ordering by id keeps
+    # stations and their items in the same order as the dining site.
     foods = list(
-        entries.order_by("name").values(
-            "id", "dining_hall", "meal", "name", "label_url",
+        entries.order_by("id").values(
+            "id", "dining_hall", "meal", "station", "name", "label_url",
             "serving_size", "calories", "protein", "carbs", "fat"
         )
     )

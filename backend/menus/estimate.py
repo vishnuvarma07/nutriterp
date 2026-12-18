@@ -46,10 +46,21 @@ class EstimateError(Exception):
 
 
 def todays_menu(hall, meal):
+    """Today's items for a hall and meal, one entry per nutrition label.
+
+    The dining site lists a food under every station that serves it, so the
+    same label can appear several times. Gemini only needs each food once.
+    Items that share a name but have different labels are kept apart.
+    """
     today = datetime.now(ZoneInfo("America/New_York")).date()
-    return list(
-        MenuEntry.objects.filter(dining_hall=hall, meal=meal, date=today).order_by("name")
-    )
+    entries = MenuEntry.objects.filter(
+        dining_hall=hall, meal=meal, date=today
+    ).order_by("name", "id")
+
+    unique = {}
+    for entry in entries:
+        unique.setdefault(entry.label_url, entry)
+    return list(unique.values())
 
 
 def build_prompt(menu):

@@ -28,6 +28,10 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
+      # Keeps the Neon schema in step with the models before writing to it
+      - name: Apply database migrations
+        run: python manage.py migrate --noinput
+
       - name: Scrape today's breakfast, lunch and dinner
         run: python manage.py scrape_all
 
