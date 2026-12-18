@@ -1,12 +1,30 @@
 import { useEffect, useState } from 'react'
 import './App.css'
 
-// Group foods as { [hall]: { [meal]: [food, ...] } }
-function groupByHallAndMeal(foods) {
+const MEALS = ['breakfast', 'lunch', 'dinner']
+
+// Hour (in Maryland time) when each meal takes over from the previous one
+const MEAL_CUTOFFS = { lunch: 11, dinner: 16 }
+
+// Pick the meal to show by time of day, in Eastern time
+function mealForNow(now = new Date()) {
+  const hour = Number(
+    new Intl.DateTimeFormat('en-US', {
+      hour: 'numeric',
+      hourCycle: 'h23',
+      timeZone: 'America/New_York',
+    }).format(now),
+  )
+  if (hour < MEAL_CUTOFFS.lunch) return 'breakfast'
+  if (hour < MEAL_CUTOFFS.dinner) return 'lunch'
+  return 'dinner'
+}
+
+// Group foods as { [hall]: [food, ...] }
+function groupByHall(foods) {
   const halls = {}
   for (const food of foods) {
-    const meals = (halls[food.dining_hall] ??= {})
-    const items = (meals[food.meal] ??= [])
+    const items = (halls[food.dining_hall] ??= [])
     items.push(food)
   }
   return halls
@@ -15,6 +33,7 @@ function groupByHallAndMeal(foods) {
 function App() {
   const [menu, setMenu] = useState(null)
   const [error, setError] = useState(null)
+  const [meal, setMeal] = useState(mealForNow)
 
   useEffect(() => {
     fetch('/menu/')
@@ -42,7 +61,8 @@ function App() {
     )
   }
 
-  const halls = groupByHallAndMeal(menu.foods)
+  const foodsForMeal = menu.foods.filter((food) => food.meal === meal)
+  const halls = groupByHall(foodsForMeal)
   const hallNames = Object.keys(halls).sort()
 
   return (
@@ -50,31 +70,41 @@ function App() {
       <h1>Today&apos;s menu</h1>
       <p className="status">{menu.date}</p>
 
+      <div className="meal-tabs" role="tablist">
+        {MEALS.map((name) => (
+          <button
+            key={name}
+            type="button"
+            role="tab"
+            aria-selected={name === meal}
+            className={name === meal ? 'active' : ''}
+            onClick={() => setMeal(name)}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+
       {hallNames.length === 0 && (
-        <p className="status">No menu items for today yet.</p>
+        <p className="status">No {meal} items for today yet.</p>
       )}
 
       {hallNames.map((hall) => (
         <section key={hall} className="hall">
           <h2>{hall}</h2>
-          {Object.entries(halls[hall]).map(([meal, foods]) => (
-            <div key={meal} className="meal">
-              <h3>{meal}</h3>
-              <ul>
-                {foods.map((food) => (
-                  <li key={food.id}>
-                    <span className="name">{food.name}</span>
-                    <span className="details">
-                      {food.serving_size && `${food.serving_size} · `}
-                      {food.calories != null
-                        ? `${food.calories} cal`
-                        : 'no calorie data'}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
+          <ul>
+            {halls[hall].map((food) => (
+              <li key={food.id}>
+                <span className="name">{food.name}</span>
+                <span className="details">
+                  {food.serving_size && `${food.serving_size} · `}
+                  {food.calories != null
+                    ? `${Math.round(food.calories)} cal`
+                    : 'no calorie data'}
+                </span>
+              </li>
+            ))}
+          </ul>
         </section>
       ))}
     </main>

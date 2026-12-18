@@ -11,20 +11,36 @@
   margin-bottom: 32px;
 }
 
-.meal h3 {
-  margin: 16px 0 8px;
-  text-transform: capitalize;
-  color: var(--text-h);
-  font-weight: 500;
+.meal-tabs {
+  display: flex;
+  gap: 8px;
+  margin: 16px 0 24px;
 }
 
-.meal ul {
+.meal-tabs button {
+  font: inherit;
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  text-transform: capitalize;
+  cursor: pointer;
+}
+
+.meal-tabs button.active {
+  border-color: var(--accent-border);
+  background: var(--accent-bg);
+  color: var(--text-h);
+}
+
+.hall ul {
   list-style: none;
   padding: 0;
   margin: 0;
 }
 
-.meal li {
+.hall li {
   display: flex;
   justify-content: space-between;
   gap: 16px;
