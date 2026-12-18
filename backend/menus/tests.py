@@ -1,15 +1,150 @@
+import base64
+import json
+import os
 from datetime import datetime, timedelta
 from io import StringIO
+from types import SimpleNamespace
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
 from bs4 import BeautifulSoup
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import TestCase
 
+from menus.estimate import EstimateError, identify_items
 from menus.models import MenuEntry
 from menus.scraper import scrape_menu
+
+
+def make_photo(content_type="image/jpeg"):
+    return SimpleUploadedFile("plate.jpg", b"fake image bytes", content_type=content_type)
+
+
+class EstimateMealTests(TestCase):
+    def setUp(self):
+        today = datetime.now(ZoneInfo("America/New_York")).date()
+        self.chicken = MenuEntry.objects.create(
+            dining_hall="South", meal="lunch", date=today, name="Chicken",
+            label_url="https://example.com/1", serving_size="4 oz",
+            calories=200, protein=30, carbs=0, fat=8,
+        )
+        self.rice = MenuEntry.objects.create(
+            dining_hall="South", meal="lunch", date=today, name="Rice",
+            label_url="https://example.com/2", serving_size="1 cup",
+            calories=150, protein=3, carbs=33, fat=None,
+        )
+
+    def post(self, **overrides):
+        data = {"photo": make_photo(), "hall": "South", "meal": "Lunch"}
+        data.update(overrides)
+        return self.client.post("/api/estimate/", data)
+
+    @patch("menus.views.identify_items")
+    def test_totals_come_from_menu_data_scaled_by_portion(self, identify):
+        identify.return_value = [
+            {"menu_id": self.chicken.id, "portion": 1.5},
+            {"menu_id": self.rice.id, "portion": 0.5},
+        ]
+
+        response = self.post()
+
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(body["totals"], {
+            "calories": 375.0, "protein": 46.5, "carbs": 16.5, "fat": 12.0,
+        })
+        self.assertEqual([i["name"] for i in body["items"]], ["Chicken", "Rice"])
+        self.assertTrue(body["items"][1]["missing_nutrition"])
+        # Gemini is only shown today's items for that hall and meal
+        menu_sent = identify.call_args.args[2]
+        self.assertEqual({e.id for e in menu_sent}, {self.chicken.id, self.rice.id})
+
+    @patch("menus.views.identify_items")
+    def test_unknown_ids_and_bad_portions_are_dropped(self, identify):
+        identify.return_value = [
+            {"menu_id": 99999, "portion": 1},
+            {"menu_id": self.chicken.id, "portion": 0},
+            {"menu_id": self.chicken.id, "portion": 50},
+            {"menu_id": self.rice.id, "portion": "lots"},
+            "not a dict",
+        ]
+
+        body = self.post().json()
+
+        self.assertEqual(body["items"], [])
+        self.assertEqual(body["totals"]["calories"], 0.0)
+
+    def test_missing_fields_are_rejected(self):
+        response = self.client.post("/api/estimate/", {"hall": "South", "meal": "lunch"})
+        self.assertEqual(response.status_code, 400)
+
+    def test_non_image_upload_is_rejected(self):
+        response = self.post(photo=make_photo("application/pdf"))
+        self.assertEqual(response.status_code, 400)
+
+    def test_hall_without_menu_returns_404(self):
+        response = self.post(hall="251 North")
+        self.assertEqual(response.status_code, 404)
+
+    @patch("menus.views.identify_items", side_effect=EstimateError("quota exceeded"))
+    def test_gemini_failure_returns_502(self, identify):
+        response = self.post()
+        self.assertEqual(response.status_code, 502)
+        self.assertIn("quota exceeded", response.json()["error"])
+
+    def test_get_is_not_allowed(self):
+        self.assertEqual(self.client.get("/api/estimate/").status_code, 405)
+
+
+class IdentifyItemsTests(TestCase):
+    def setUp(self):
+        today = datetime.now(ZoneInfo("America/New_York")).date()
+        self.menu = [MenuEntry.objects.create(
+            dining_hall="South", meal="lunch", date=today, name="Rice",
+            label_url="https://example.com/2", serving_size="1 cup",
+        )]
+
+    @patch.dict(os.environ, {"GEMINI_API_KEY": "test-key"})
+    @patch("google.genai.Client")
+    def test_sends_image_and_menu_and_parses_json(self, client_class):
+        create = client_class.return_value.interactions.create
+        create.return_value = SimpleNamespace(
+            output_text=json.dumps({"items": [{"menu_id": self.menu[0].id, "portion": 1}]})
+        )
+
+        picks = identify_items(b"jpeg bytes", "image/jpeg", self.menu)
+
+        self.assertEqual(picks, [{"menu_id": self.menu[0].id, "portion": 1}])
+        client_class.assert_called_once_with(api_key="test-key")
+        kwargs = create.call_args.kwargs
+        text_part, image_part = kwargs["input"]
+        self.assertIn(f"id={self.menu[0].id}: Rice (one serving = 1 cup)", text_part["text"])
+        self.assertEqual(image_part["mime_type"], "image/jpeg")
+        self.assertEqual(base64.b64decode(image_part["data"]), b"jpeg bytes")
+        self.assertEqual(kwargs["response_format"]["mime_type"], "application/json")
+
+    @patch.dict(os.environ, {"GEMINI_API_KEY": "test-key"})
+    @patch("google.genai.Client")
+    def test_invalid_json_raises_estimate_error(self, client_class):
+        client_class.return_value.interactions.create.return_value = SimpleNamespace(
+            output_text="not json"
+        )
+        with self.assertRaises(EstimateError):
+            identify_items(b"x", "image/jpeg", self.menu)
+
+    @patch.dict(os.environ, {"GEMINI_API_KEY": "test-key"})
+    @patch("google.genai.Client")
+    def test_sdk_errors_become_estimate_errors(self, client_class):
+        client_class.return_value.interactions.create.side_effect = RuntimeError("429")
+        with self.assertRaisesMessage(EstimateError, "429"):
+            identify_items(b"x", "image/jpeg", self.menu)
+
+    def test_missing_api_key_raises_estimate_error(self):
+        with patch.dict(os.environ, {}, clear=True):
+            with self.assertRaisesMessage(EstimateError, "GEMINI_API_KEY"):
+                identify_items(b"x", "image/jpeg", self.menu)
 
 
 class MenuListViewTests(TestCase):

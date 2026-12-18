@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import PhotoEstimate from './PhotoEstimate'
 import './App.css'
 
 const MEALS = ['breakfast', 'lunch', 'dinner']
@@ -84,6 +85,8 @@ function App() {
           </button>
         ))}
       </div>
+
+      <PhotoEstimate key={meal} meal={meal} halls={hallNames} />
 
       {hallNames.length === 0 && (
         <p className="status">No {meal} items for today yet.</p>

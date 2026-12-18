@@ -8,6 +8,7 @@ export default defineConfig({
     proxy: {
       // Forward API calls to the Django dev server
       '/menu': 'http://127.0.0.1:8000',
+      '/api': 'http://127.0.0.1:8000',
     },
   },
 })

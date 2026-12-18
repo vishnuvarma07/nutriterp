@@ -17,9 +17,10 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import path
 
-from menus.views import menu_list
+from menus.views import estimate_meal, menu_list
 
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('menu/', menu_list, name='menu_list'),
+    path('api/estimate/', estimate_meal, name='estimate_meal'),
 ]
