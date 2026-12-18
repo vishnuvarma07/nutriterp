@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from io import StringIO
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
@@ -70,3 +70,40 @@ class ScrapeMenuTests(TestCase):
         self.assertEqual(scrape_menu(self.url), [])
         with self.assertRaisesMessage(CommandError, "No food items found"):
             call_command("scrape_menu", self.url, hall="South", stdout=StringIO())
+
+
+class ScrapeAllTests(TestCase):
+    @patch("menus.management.commands.scrape_all.call_command")
+    def test_scrapes_every_hall_and_meal_for_today(self, call_command_mock):
+        call_command("scrape_all", stdout=StringIO())
+
+        self.assertEqual(call_command_mock.call_count, 9)
+        calls = [(c.args[1], c.kwargs["hall"]) for c in call_command_mock.call_args_list]
+        halls = {hall for _, hall in calls}
+        self.assertEqual(halls, {"Yahentamitsi", "South", "251 North"})
+        for url, _ in calls:
+            self.assertIn("dtdate=", url)
+        self.assertIn("locationNum=19", calls[0][0])
+
+    @patch("menus.management.commands.scrape_all.call_command")
+    def test_one_failure_does_not_stop_other_scrapes(self, call_command_mock):
+        call_command_mock.side_effect = [CommandError("boom")] + [None] * 8
+
+        with self.assertRaisesMessage(CommandError, "1 scrape(s) failed"):
+            call_command("scrape_all", stdout=StringIO())
+        self.assertEqual(call_command_mock.call_count, 9)
+
+
+class PruneMenusTests(TestCase):
+    def test_deletes_only_entries_before_today(self):
+        today = datetime.now(ZoneInfo("America/New_York")).date()
+        yesterday = today - timedelta(days=1)
+        for day in (yesterday, today):
+            MenuEntry.objects.create(
+                dining_hall="South", meal="lunch", date=day,
+                name=f"Item {day}", label_url="https://example.com/label",
+            )
+
+        call_command("prune_menus", stdout=StringIO())
+
+        self.assertEqual(list(MenuEntry.objects.values_list("date", flat=True)), [today])
